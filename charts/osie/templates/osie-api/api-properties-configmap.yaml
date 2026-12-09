@@ -149,7 +149,7 @@ data:
       endpoint:
         health:
           show-components: always
-          show-details: always
+          show-details: when-authorized
       endpoints:
         web:
           exposure:
