@@ -36,48 +36,9 @@ spec:
           image: {{ include "osie.image" $apiContext | quote }}
           imagePullPolicy: {{ $apiContext.image.pullPolicy }}
           env:
-            - name: SPRING_RABBITMQ_USERNAME
-              {{ include "osie.rabbitmq.usernameEnv" $apiContext | nindent 14 }}
-            - name: SPRING_RABBITMQ_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "osie.rabbitmq.secretName" $apiContext }}
-                  key: {{ include "osie.rabbitmq.secretPasswordKey" $apiContext }}
-            {{- if (eq .Values.encryption.provider "bcrypt") }}
-            - name: OSIE_ENCRYPTION_DEFAULT_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "osie.bcrypt.secretName" $apiContext }}
-                  key: {{ include "osie.bcrypt.secretKey" $apiContext }}
-            {{- end }}
-            - name: MONGODB_HOSTS
-              value: {{ include "osie.mongodb.hosts" $apiContext | quote }}
-            - name: MONGODB_USER
-              {{ include "osie.mongodb.usernameEnv" $apiContext | nindent 14 }}
-            - name: MONGODB_DATABASE
-              value: {{ .Values.externalMongodb.database | quote }}
-            - name: MONGODB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "osie.mongodb.secretName" $apiContext }}
-                  key: {{ include "osie.mongodb.secretKey" $apiContext}}
-            - name: SPRING_DATA_MONGODB_URI
-              value: "mongodb://$(MONGODB_USER):$(MONGODB_PASSWORD)@$(MONGODB_HOSTS)/$(MONGODB_DATABASE){{ with include "osie.mongodb.queryParams" $apiContext }}?{{ . }}{{ end }}"
-            - name: SPRING_DATA_MONGODB_DATABASE
-              value: "$(MONGODB_DATABASE)"
-            {{- if $apiContext.extraEnvVars }}
-            {{- include "common.tplvalues.render" (dict "value" $apiContext.extraEnvVars "context" $) | nindent 12 }}
-            {{- end }}
+            {{- include "osie.api.env" $apiContext | nindent 12 }}
           volumeMounts:
-            - name: osie-api-config
-              mountPath: /opt/osie/api/application.yml
-              subPath: application.yml
-            {{- with (include "osie.externalTls.volumeMounts" $apiContext | trim) }}
-            {{- . | nindent 12 }}
-            {{- end }}
-            {{- if $apiContext.extraVolumeMounts }}
-            {{- include "common.tplvalues.render" (dict "value" $apiContext.extraVolumeMounts "context" $) | nindent 12 }}
-            {{- end }}
+            {{- include "osie.api.volumeMounts" $apiContext | nindent 12 }}
           ports:
             - name: http
               containerPort: 8080
@@ -87,7 +48,7 @@ spec:
               protocol: TCP
           livenessProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/liveness
               port: actuator
             initialDelaySeconds: 30
             periodSeconds: 20
@@ -101,15 +62,7 @@ spec:
           resources:
             {{- toYaml $apiContext.resources | nindent 12 }}
       volumes:
-        - name: osie-api-config
-          configMap:
-            name: {{ printf "%s-config" (include "osie.componentName" $apiContext) }}
-        {{- with (include "osie.externalTls.volumes" $apiContext | trim) }}
-        {{- . | nindent 8 }}
-        {{- end }}
-        {{- if $apiContext.extraVolumes }}
-        {{- include "common.tplvalues.render" (dict "value" $apiContext.extraVolumes "context" $) | nindent 8 }}
-        {{- end }}
+        {{- include "osie.api.volumes" (dict "context" $apiContext "configMap" (printf "%s-config" (include "osie.componentName" $apiContext))) | nindent 8 }}
       {{- with $apiContext.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

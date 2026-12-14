@@ -124,6 +124,23 @@ api:
   extraEnvVars: []
   ## @param api.logLevel Specify a custom log level for the API. INFO, DEBUG, ERROR, WARNING or TRACE
   logLevel: INFO
+  ## The upgrade Job (`<release>-osie-api-upgrade`), a pre-install and pre-upgrade hook: it runs the API image with
+  ## `--osie.mode=upgrade`, which builds the indexes and runs the data migrations of the new version, then exits.
+  ## Helm changes the release only once it has succeeded, so a failed upgrade leaves the running API as it was.
+  ## Helm waits for it up to `--timeout` (5m by default): see "Upgrading" in the chart's README.
+  upgrade:
+    ## @param api.upgrade.enabled Run the upgrade Job. Turn it off only for an osie-api image older than this chart.
+    enabled: true
+    ## @param api.upgrade.activeDeadlineSeconds How long the Job may run before Kubernetes stops it.
+    activeDeadlineSeconds: 21600
+    ## @param api.upgrade.backoffLimit How many times a failed run is retried; each retry resumes where the last one stopped.
+    backoffLimit: 2
+    ## @param api.upgrade.resources The Job's resources; empty takes `api.resources`.
+    resources: {}
+    ## @param api.upgrade.action `plan` (what the upgrade will run, with an estimate) or `status` (the steps run so far),
+    ## printed by the Job instead of upgrading. Only with `helm template`, as in the README's "Upgrading": the
+    ## API does not become ready on a release upgraded with it set.
+    action: ""
 
 adminApi:
   oauth2:

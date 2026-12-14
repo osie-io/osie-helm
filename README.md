@@ -212,6 +212,43 @@ externalRabbitmq:
 `tls.enabled` alone, with no CA, trusts the JVM's default CAs. Only the AMQP port has to be reachable;
 the RabbitMQ management port is never used.
 
+## Upgrading
+
+```bash
+helm repo update
+helm upgrade osie osie/osie -n osie -f values.yaml --timeout 2h
+```
+
+Before Helm changes the release, it runs the Job `osie-api-upgrade`: the new API image builds the
+database indexes and runs the data migrations of the new release, then exits. The running API keeps
+serving meanwhile. Helm rolls out the new pods only once the Job has succeeded. When it fails, Helm
+stops there, the release keeps running as it was, and the Job's log names the step that failed:
+
+```bash
+kubectl -n osie logs job/osie-api-upgrade
+```
+
+Fix the cause and run the same `helm upgrade` again: the Job resumes where it stopped.
+
+Helm waits for the Job no longer than `--timeout`, 5 minutes by default, and on a large database the
+upgrade takes longer. Give it more than the upgrade needs: Helm returns as soon as the Job is done. To
+know the window before you start, print the upgrade's plan, which reads the database and changes nothing:
+
+```bash
+kubectl -n osie delete job,configmap -l app.kubernetes.io/instance=osie,app.kubernetes.io/component=osie-api-upgrade
+helm template osie osie/osie -n osie -f values.yaml --set api.upgrade.action=plan \
+  --show-only templates/osie-api/api-upgrade-configmap.yaml \
+  --show-only templates/osie-api/api-upgrade-job.yaml | kubectl -n osie create -f -
+kubectl -n osie wait --for=condition=complete job/osie-api-upgrade --timeout=15m
+kubectl -n osie logs job/osie-api-upgrade
+```
+
+If Helm stops waiting before the Job is done, the Job carries on. Wait for it to complete, then run the
+same `helm upgrade` again: it finds nothing left to do and rolls out the new pods.
+
+The Job reads the release's own ConfigMap and secrets, so a first install runs it too. `helm uninstall`
+leaves the last Job, its ConfigMap and the `osie-bcrypt` secret that holds the encryption key.
+
 ## Upgrading from the bundled MongoDB, RabbitMQ or Keycloak
 
 Chart versions up to 26.8.2 bundled MongoDB, RabbitMQ and Keycloak, and turned them on by default.
