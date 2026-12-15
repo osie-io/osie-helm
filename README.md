@@ -44,7 +44,7 @@ its three components:
 |---|---|---|
 | `osie-api` | StatefulSet | the API, the scheduled jobs and billing |
 | `osie-ui` | Deployment | the client portal, at `/` |
-| `osie-admin` | Deployment | the admin console, at `/osie_admin/` |
+| `osie-admin` | Deployment | the admin console, at `/osie_admin/` or on [its own hostname](#the-admin-console-on-its-own-hostname) |
 
 The chart deploys only OSIE. MongoDB, RabbitMQ and, when you use one, the identity provider run
 outside it. [osie/deployment](https://github.com/osie/deployment/tree/main/kubernetes) has manifests
@@ -174,6 +174,32 @@ for routes, so `global.gateway.annotations` land on the `HTTPRoute`s, where a
 `tls.certificateRefs` secret, and run cert-manager with `config.enableGatewayAPI=true`. If you solve
 ACME HTTP-01 challenges, use a `gatewayHTTPRoute` solver in the issuer. `global.gateway.tls` only
 decides whether OSIE advertises its URLs as https.
+
+## The admin console on its own hostname
+
+By default the admin console answers at `/osie_admin/` on the client portal's hostname, so an
+upgrade changes no URL. The recommended setup gives it a hostname of its own and serves it at the
+root:
+
+```yaml
+admin:
+  contextPrefix: ""
+  ingress:
+    hostname: "admin.osie.mycompany.com"   # with the Gateway API: admin.gateway.hostname
+```
+
+- Choose a hostname under the portal's domain, such as `admin.osie.mycompany.com` beside
+  `osie.mycompany.com`. The console calls the API on the portal's hostname, and the sign-in session
+  holds only between hostnames of the same site.
+- Point the new DNS name at the same Ingress controller or Gateway. With `global.ingress.tls`, the
+  chart requests its certificate as it does for the others.
+- With OSIE's own sign-in, nothing else changes. With an external identity provider, register
+  `https://admin.osie.mycompany.com/` as a redirect URI and a post-logout redirect URI of the admin
+  client.
+- After the move, old links to `/osie_admin/` on the portal's hostname open the client portal.
+
+`admin.contextPrefix` also takes another path, such as `console`. The chart refuses an empty prefix
+without a hostname of its own, because the console would take `/` from the client portal.
 
 ## MongoDB and RabbitMQ over TLS
 

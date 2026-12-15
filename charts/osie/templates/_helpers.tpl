@@ -516,15 +516,43 @@ spec:
 {{- end -}}
 {{- end -}}
 
+{{/*
+The admin console's path: "/osie_admin" by default, empty when it is served at the root of its own hostname.
+*/}}
+{{- define "osie.admin.path" -}}
+{{- with trimAll "/" (.Values.admin.contextPrefix | default "") -}}
+{{- printf "/%s" . -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+The admin console's own hostname, when its route is given one the client portal does not use.
+*/}}
+{{- define "osie.admin.ownHostname" -}}
+{{- if .Values.global.ingress.enabled -}}
+{{- $own := include "osie.ingressHostname" (merge dict . .Values.admin) -}}
+{{- if ne $own (include "osie.ingressHostname" (merge dict . .Values.ui)) }}{{ $own }}{{ end -}}
+{{- else if .Values.global.gateway.enabled -}}
+{{- $own := include "osie.gatewayHostname" (merge dict . .Values.admin) -}}
+{{- if ne $own (include "osie.gatewayHostname" (merge dict . .Values.ui)) }}{{ $own }}{{ end -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "osie.admin.pathGuard" -}}
+{{- if and (or .Values.global.ingress.enabled .Values.global.gateway.enabled) (not (include "osie.admin.path" .)) (not (include "osie.admin.ownHostname" .)) -}}
+{{- fail "admin.contextPrefix is empty: give the admin console a hostname of its own (admin.ingress.hostname or admin.gateway.hostname), or it takes / from the client portal" -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "osie.adminUrl" -}}
 {{- if .Values.admin.baseUrl -}}
 {{- .Values.admin.baseUrl -}}
 {{- else if .Values.global.ingress.enabled -}}
-{{- printf "%s://%s/osie_admin" (include "osie.httpScheme" .) (.Values.admin.ingress.hostname | default .Values.global.ingress.hostname) -}}
+{{- printf "%s://%s%s" (include "osie.httpScheme" .) (.Values.admin.ingress.hostname | default .Values.global.ingress.hostname) (include "osie.admin.path" .) -}}
 {{- else if .Values.global.gateway.enabled -}}
-{{- printf "%s://%s/osie_admin" (include "osie.httpScheme" .) (include "osie.gatewayHostname" (merge dict . .Values.admin)) -}}
+{{- printf "%s://%s%s" (include "osie.httpScheme" .) (include "osie.gatewayHostname" (merge dict . .Values.admin)) (include "osie.admin.path" .) -}}
 {{- else -}}
-{{- printf "http://%s:%v/osie_admin" (include "osie.adminServiceFQDN" .) .Values.admin.service.port -}}
+{{- printf "http://%s:%v%s" (include "osie.adminServiceFQDN" .) .Values.admin.service.port (include "osie.admin.path" .) -}}
 {{- end -}}
 {{- end -}}
 

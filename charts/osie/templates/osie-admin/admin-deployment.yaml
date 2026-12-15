@@ -2,6 +2,7 @@
 {{- $apiContext := (merge dict . .Values.api) -}}
 {{- $accountConsoleUrl := (include "osie.admin.accountConsoleUrl" $adminContext) -}}
 {{- $adminIssuerUri := include "osie.admin.oauth2IssuerUri" . | trim -}}
+{{- include "osie.admin.pathGuard" . -}}
 
 apiVersion: apps/v1
 kind: Deployment
@@ -56,7 +57,7 @@ spec:
               value: {{ include "osie.oauth2Scope" $adminContext | quote }}
             {{- end }}
             - name: OSIE_CONTEXT_PREFIX
-              value: "osie_admin"
+              value: {{ include "osie.admin.path" . | trimPrefix "/" | quote }}
             - name: OSIE_API_URL
               value: {{ include "osie.apiUrl" . | quote }}
             {{- if $accountConsoleUrl }}
@@ -73,11 +74,11 @@ spec:
               protocol: TCP
           livenessProbe:
             httpGet:
-              path: /osie_admin/
+              path: {{ printf "%s/" (include "osie.admin.path" .) }}
               port: http
           readinessProbe:
             httpGet:
-              path: /osie_admin/
+              path: {{ printf "%s/" (include "osie.admin.path" .) }}
               port: http
           resources:
             {{- toYaml $adminContext.resources | nindent 12 }}

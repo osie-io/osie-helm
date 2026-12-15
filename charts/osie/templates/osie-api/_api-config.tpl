@@ -33,6 +33,9 @@ osie:
     ui-base-url: {{ include "osie.uiUrl" . }}
     admin-base-url: {{ include "osie.adminUrl" . }}
     {{- end }}
+    {{- if ne (include "osie.admin.path" .) "/osie_admin" }}
+    admin-path: {{ include "osie.admin.path" . | quote }}
+    {{- end }}
 spring:
   rabbitmq:
     host: {{ include "osie.rabbitmq.host" . }}
