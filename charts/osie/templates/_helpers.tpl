@@ -24,6 +24,27 @@ Return container image
 {{- end }}
 
 {{/*
+"true" when this upgrade replaces the API: every old pod stops before a new one starts. It rolls instead when the
+running image stays, or when its version is at least api.upgrade.replaceBelow. Takes the API's context.
+*/}}
+{{- define "osie.api.replacesOnUpgrade" -}}
+{{- if .Release.IsUpgrade -}}
+{{- $running := "" -}}
+{{- with (lookup "apps/v1" "StatefulSet" (include "common.names.namespace" .) (include "osie.componentName" .)) -}}
+{{- $running = (index .spec.template.spec.containers 0).image -}}
+{{- end -}}
+{{- $version := regexFind "^v?[0-9]+\\.[0-9]+\\.[0-9]+" (last (splitList ":" $running)) | trimPrefix "v" -}}
+{{- if not $version -}}
+true
+{{- else if eq $running (include "osie.image" .) -}}
+{{- else if and .upgrade.replaceBelow (semverCompare (printf ">=%s" .upgrade.replaceBelow) $version) -}}
+{{- else -}}
+true
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return list of mongodb hosts
 */}}
 {{- define "osie.mongodb.hosts" -}}

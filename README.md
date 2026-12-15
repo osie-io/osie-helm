@@ -247,8 +247,11 @@ helm upgrade osie osie/osie -n osie -f values.yaml --timeout 2h
 
 Before Helm changes the release, it runs the Job `osie-api-upgrade`: the new API image builds the
 database indexes and runs the data migrations of the new release, then exits. The running API keeps
-serving meanwhile. Helm rolls out the new pods only once the Job has succeeded. When it fails, Helm
-stops there, the release keeps running as it was, and the Job's log names the step that failed:
+serving meanwhile. Only once the Job has succeeded does Helm replace the API: the Job `osie-api-replace`
+stops every API pod, and Helm then starts the new ones, so no pod of the old version runs beside one of
+the new. The API is unavailable for about a minute, from the old pods stopping until the first new pod is
+ready; plan the upgrade for a quiet time. When the upgrade Job fails, Helm stops there, the release keeps
+running as it was, and the Job's log names the step that failed:
 
 ```bash
 kubectl -n osie logs job/osie-api-upgrade
@@ -270,7 +273,12 @@ kubectl -n osie logs job/osie-api-upgrade
 ```
 
 If Helm stops waiting before the Job is done, the Job carries on. Wait for it to complete, then run the
-same `helm upgrade` again: it finds nothing left to do and rolls out the new pods.
+same `helm upgrade` again: it finds nothing left to do and replaces the API.
+
+An upgrade that keeps the API image, changing only values, rolls the API pods one by one with no downtime.
+The replacing Job runs `registry.k8s.io/kubectl` (`api.upgrade.replaceImage`): a cluster that cannot pull
+from that registry needs a mirror of the image, or the upgrade stops after the upgrade Job, with the old API
+still serving.
 
 The Job reads the release's own ConfigMap and secrets, so a first install runs it too. `helm uninstall`
 leaves the last Job, its ConfigMap and the `osie-bcrypt` secret that holds the encryption key.

@@ -141,6 +141,17 @@ api:
     ## printed by the Job instead of upgrading. Only with `helm template`, as in the README's "Upgrading": the
     ## API does not become ready on a release upgraded with it set.
     action: ""
+    ## @param api.upgrade.replaceBelow An upgrade from an API older than this version stops every API pod before the
+    ## new ones start (about a minute without the API); from this version on, the pods roll one by one. Empty: every
+    ## upgrade to another API image stops them all. So does a running API whose version its image tag does not give.
+    replaceBelow: ""
+    ## @param api.upgrade.replaceImage.repository Image of the pre-upgrade Job that stops the old API pods (kubectl)
+    ## @param api.upgrade.replaceImage.tag Its tag
+    ## @param api.upgrade.replaceImage.pullPolicy Its pull policy
+    replaceImage:
+      repository: registry.k8s.io/kubectl
+      tag: v1.36.8
+      pullPolicy: IfNotPresent
 
 adminApi:
   oauth2:
