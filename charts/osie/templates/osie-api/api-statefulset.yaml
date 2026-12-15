@@ -37,6 +37,8 @@ spec:
           imagePullPolicy: {{ $apiContext.image.pullPolicy }}
           env:
             {{- include "osie.api.env" $apiContext | nindent 12 }}
+            - name: OSIE_UPGRADE_RUNNER
+              value: {{ printf "%s-0" (include "osie.componentName" $apiContext) | quote }}
           volumeMounts:
             {{- include "osie.api.volumeMounts" $apiContext | nindent 12 }}
           ports:

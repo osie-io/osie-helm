@@ -275,6 +275,11 @@ kubectl -n osie logs job/osie-api-upgrade
 If Helm stops waiting before the Job is done, the Job carries on. Wait for it to complete, then run the
 same `helm upgrade` again: it finds nothing left to do and replaces the API.
 
+Some steps of a release run when the new API starts, after the upgrade Job: the first API pod (`osie-api-0`)
+runs them, and every API pod is ready once they are done. While an upgrade runs, never force-delete an API
+pod (`--force --grace-period=0`) and never remove the node it runs on from the cluster: Kubernetes then
+starts its replacement before the old one has stopped writing.
+
 An upgrade that keeps the API image, changing only values, rolls the API pods one by one with no downtime.
 The replacing Job runs `registry.k8s.io/kubectl` (`api.upgrade.replaceImage`): a cluster that cannot pull
 from that registry needs a mirror of the image, or the upgrade stops after the upgrade Job, with the old API
