@@ -44,7 +44,7 @@ its three components:
 |---|---|---|
 | `osie-api` | StatefulSet | the API, the scheduled jobs and billing |
 | `osie-ui` | Deployment | the client portal, at `/` |
-| `osie-admin` | Deployment | the admin dashboard, at `/osie_admin/` |
+| `osie-admin` | Deployment | the admin console, at `/osie_admin/` |
 
 The chart deploys only OSIE. MongoDB, RabbitMQ and, when you use one, the identity provider run
 outside it. [osie/deployment](https://github.com/osie/deployment/tree/main/kubernetes) has manifests
@@ -248,6 +248,9 @@ same `helm upgrade` again: it finds nothing left to do and rolls out the new pod
 
 The Job reads the release's own ConfigMap and secrets, so a first install runs it too. `helm uninstall`
 leaves the last Job, its ConfigMap and the `osie-bcrypt` secret that holds the encryption key.
+
+The admin console's image is `ghcr.io/osie/osie-admin-ui`. If your values set `admin.image.repository`
+to `ghcr.io/osie/osie-admin`, remove that line before you upgrade: that image is no longer published.
 
 ## Upgrading from the bundled MongoDB, RabbitMQ or Keycloak
 

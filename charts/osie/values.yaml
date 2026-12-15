@@ -219,7 +219,7 @@ admin:
   ## when populating `self.admin-base-url` in osie-api configuration.
   baseUrl: ""
   image:
-    repository: ghcr.io/osie/osie-admin
+    repository: ghcr.io/osie/osie-admin-ui
     pullPolicy: Always
   ingress:
     path: /osie_admin
