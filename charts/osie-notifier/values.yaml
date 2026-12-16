@@ -7,6 +7,10 @@ fullnameOverride: ""
 
 enabled: true
 replicaCount: 1
+## Recreate stops the old notifier before the new one starts, so two versions never declare the
+## queue differently at the same time; events wait in the queue meanwhile.
+updateStrategy:
+  type: Recreate
 image:
   repository: ghcr.io/osie-io/osie-notifier
   pullPolicy: Always

@@ -45,4 +45,8 @@ declares the new one, logging `Queue 'osie-notifier' exists with other settings`
 the old queue are dropped; OSIE's periodic sync covers them. The same happens when `queueType` or
 `maxLength` changes.
 
+The deployment uses `updateStrategy.type: Recreate`: the old notifier stops before the new one
+starts, so an old and a new pod never declare the queue differently at the same time. Events wait
+in the queue while it restarts.
+
 The health probes now use the management port, 8081.
