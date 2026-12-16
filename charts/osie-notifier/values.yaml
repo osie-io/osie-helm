@@ -19,12 +19,28 @@ rabbitmq:
     password: ""
     existingSecret: ""
     existingSecretPasswordKey: ""
+  ## TLS to the OpenStack broker. Point addresses at its TLS port (usually 5671), or use amqps://.
+  tls:
+    enabled: false
+    ## Secret holding the PEM CA certificate the broker's certificate is checked against.
+    ## Left empty, the image's default trust store is used.
+    caSecret:
+      name: ""
+      key: ca.crt
+    ## Check that the broker's certificate names the host in addresses.
+    verifyHostname: true
 
 osie:
   dsn: []
 
 notifications:
     queue: osie-notifier
+    ## classic (durable) or quorum, for brokers switched to quorum queues.
+    ## A queue declared differently (such as the transient queue of notifiers before 26.12)
+    ## is deleted and declared again on start; its pending events are dropped.
+    queueType: classic
+    ## Most events kept while the notifier is down; past it the oldest are dropped.
+    maxLength: 100000
 
 openstack:
     topic: notifications.*
