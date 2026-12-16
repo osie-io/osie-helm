@@ -145,7 +145,8 @@ api:
     ## new ones start (about a minute without the API); from this version on, the pods roll one by one. Empty: every
     ## upgrade to another API image stops them all. So does a running API whose version its image tag does not give.
     replaceBelow: ""
-    ## @param api.upgrade.replaceImage.repository Image of the pre-upgrade Job that stops the old API pods (kubectl)
+    ## @param api.upgrade.replaceImage.repository Image of the pre-upgrade Job that stops the old API pods (kubectl).
+    ## A cluster that pulls from a mirror points it at a copy with the same tag (README, "Mirrored images").
     ## @param api.upgrade.replaceImage.tag Its tag
     ## @param api.upgrade.replaceImage.pullPolicy Its pull policy
     replaceImage:

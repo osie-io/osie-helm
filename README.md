@@ -281,15 +281,36 @@ pod (`--force --grace-period=0`) and never remove the node it runs on from the c
 starts its replacement before the old one has stopped writing.
 
 An upgrade that keeps the API image, changing only values, rolls the API pods one by one with no downtime.
-The replacing Job runs `registry.k8s.io/kubectl` (`api.upgrade.replaceImage`): a cluster that cannot pull
-from that registry needs a mirror of the image, or the upgrade stops after the upgrade Job, with the old API
-still serving.
 
 The Job reads the release's own ConfigMap and secrets, so a first install runs it too. `helm uninstall`
 leaves the last Job, its ConfigMap and the `osie-bcrypt` secret that holds the encryption key.
 
 The admin console's image is `ghcr.io/osie/osie-admin-ui`. If your values set `admin.image.repository`
 to `ghcr.io/osie/osie-admin`, remove that line before you upgrade: that image is no longer published.
+
+### Mirrored images
+
+Besides OSIE's images, an upgrade pulls `registry.k8s.io/kubectl` (`api.upgrade.replaceImage`), the image of
+the Job that stops the old API pods. Where the cluster pulls its images from a mirror of its own, copy that
+image to it with the same tag and point the chart at the copy:
+
+```bash
+crane copy registry.k8s.io/kubectl:v1.36.8 registry.mycompany.com/kubectl:v1.36.8
+```
+
+```yaml
+api:
+  upgrade:
+    replaceImage:
+      repository: registry.mycompany.com/kubectl
+      tag: v1.36.8
+imagePullSecrets:
+  - name: mycompany-registry
+```
+
+The Job runs the image's own entrypoint, `kubectl`, with the chart's `imagePullSecrets`, as user 65532 on a
+read-only root filesystem. Without an image it can pull, the upgrade stops after the upgrade Job and the old API
+keeps serving; once the image can be pulled, run the same `helm upgrade` again.
 
 ## Upgrading from the bundled MongoDB, RabbitMQ or Keycloak
 
