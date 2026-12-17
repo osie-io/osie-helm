@@ -124,6 +124,35 @@ api:
   extraEnvVars: []
   ## @param api.logLevel Specify a custom log level for the API. INFO, DEBUG, ERROR, WARNING or TRACE
   logLevel: INFO
+  ## The upgrade Job (`<release>-osie-api-upgrade`), a pre-install and pre-upgrade hook: it runs the API image with
+  ## `--osie.mode=upgrade`, which builds the indexes and runs the data migrations of the new version, then exits.
+  ## Helm changes the release only once it has succeeded, so a failed upgrade leaves the running API as it was.
+  ## Helm waits for it up to `--timeout` (5m by default): see "Upgrading" in the chart's README.
+  upgrade:
+    ## @param api.upgrade.enabled Run the upgrade Job. Turn it off only for an osie-api image older than this chart.
+    enabled: true
+    ## @param api.upgrade.activeDeadlineSeconds How long the Job may run before Kubernetes stops it.
+    activeDeadlineSeconds: 21600
+    ## @param api.upgrade.backoffLimit How many times a failed run is retried; each retry resumes where the last one stopped.
+    backoffLimit: 2
+    ## @param api.upgrade.resources The Job's resources; empty takes `api.resources`.
+    resources: {}
+    ## @param api.upgrade.action `plan` (what the upgrade will run, with an estimate) or `status` (the steps run so far),
+    ## printed by the Job instead of upgrading. Only with `helm template`, as in the README's "Upgrading": the
+    ## API does not become ready on a release upgraded with it set.
+    action: ""
+    ## @param api.upgrade.replaceBelow An upgrade from an API older than this version stops every API pod before the
+    ## new ones start (about a minute without the API); from this version on, the pods roll one by one. Empty: every
+    ## upgrade to another API image stops them all. So does a running API whose version its image tag does not give.
+    replaceBelow: ""
+    ## @param api.upgrade.replaceImage.repository Image of the pre-upgrade Job that stops the old API pods (kubectl).
+    ## A cluster that pulls from a mirror points it at a copy with the same tag (README, "Mirrored images").
+    ## @param api.upgrade.replaceImage.tag Its tag
+    ## @param api.upgrade.replaceImage.pullPolicy Its pull policy
+    replaceImage:
+      repository: registry.k8s.io/kubectl
+      tag: v1.36.8
+      pullPolicy: IfNotPresent
 
 adminApi:
   oauth2:
@@ -198,22 +227,25 @@ ui:
 admin:
   component: "admin"
   replicaCount: 1
-  ## @param admin.baseUrl Public base URL of osie-admin. Takes precedence over the ingress hostname and in-cluster FQDN
-  ## when populating `self.admin-base-url` in osie-api configuration.
+  ## @param admin.baseUrl Public URL of the admin console, its path included. Takes precedence over the ingress hostname
+  ## and in-cluster FQDN when populating `self.admin-base-url` in osie-api configuration.
   baseUrl: ""
+  ## @param admin.contextPrefix Path the admin console is served at, without slashes. Empty serves it at the root of a
+  ## hostname of its own (`admin.ingress.hostname` or `admin.gateway.hostname`), the recommended setup.
+  contextPrefix: osie_admin
   image:
-    repository: ghcr.io/osie/osie-admin
+    repository: ghcr.io/osie/osie-admin-ui
     pullPolicy: Always
   ingress:
-    path: /osie_admin
+    path: '{{ include "osie.admin.path" . | default "/" }}'
     pathType: Prefix
     servicePort: http
     hostname: ""
-  ## HTTPRoute for osie-admin, used when `global.gateway.enabled` is set.
+  ## HTTPRoute for the admin console, used when `global.gateway.enabled` is set.
   ## `parentRefs`, when set, overrides `global.gateway.parentRefs`.
   gateway:
     paths:
-      - /osie_admin
+      - '{{ include "osie.admin.path" . | default "/" }}'
     pathType: PathPrefix
     hostname: ""
     parentRefs: []

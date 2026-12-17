@@ -1,4 +1,9 @@
 !!! OSIE INSTALLATION DETAILS !!!
+{{- if .Values.api.upgrade.enabled }}
+
+The upgrade Job built the database indexes and ran the data migrations of this release:
+  kubectl -n {{ include "common.names.namespace" . }} logs job/{{ include "osie.componentName" (merge (dict "component" "api-upgrade") . .Values.api) }}
+{{- end }}
 
 Osie URLs:
 {{- if or .Values.global.ingress.enabled .Values.global.gateway.enabled }}

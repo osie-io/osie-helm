@@ -44,7 +44,7 @@ its three components:
 |---|---|---|
 | `osie-api` | StatefulSet | the API, the scheduled jobs and billing |
 | `osie-ui` | Deployment | the client portal, at `/` |
-| `osie-admin` | Deployment | the admin dashboard, at `/osie_admin/` |
+| `osie-admin` | Deployment | the admin console, at `/osie_admin/` or on [its own hostname](#the-admin-console-on-its-own-hostname) |
 
 The chart deploys only OSIE. MongoDB, RabbitMQ and, when you use one, the identity provider run
 outside it. [osie/deployment](https://github.com/osie/deployment/tree/main/kubernetes) has manifests
@@ -175,6 +175,32 @@ for routes, so `global.gateway.annotations` land on the `HTTPRoute`s, where a
 ACME HTTP-01 challenges, use a `gatewayHTTPRoute` solver in the issuer. `global.gateway.tls` only
 decides whether OSIE advertises its URLs as https.
 
+## The admin console on its own hostname
+
+By default the admin console answers at `/osie_admin/` on the client portal's hostname, so an
+upgrade changes no URL. The recommended setup gives it a hostname of its own and serves it at the
+root:
+
+```yaml
+admin:
+  contextPrefix: ""
+  ingress:
+    hostname: "admin.osie.mycompany.com"   # with the Gateway API: admin.gateway.hostname
+```
+
+- Choose a hostname under the portal's domain, such as `admin.osie.mycompany.com` beside
+  `osie.mycompany.com`. The console calls the API on the portal's hostname, and the sign-in session
+  holds only between hostnames of the same site.
+- Point the new DNS name at the same Ingress controller or Gateway. With `global.ingress.tls`, the
+  chart requests its certificate as it does for the others.
+- With OSIE's own sign-in, nothing else changes. With an external identity provider, register
+  `https://admin.osie.mycompany.com/` as a redirect URI and a post-logout redirect URI of the admin
+  client.
+- After the move, old links to `/osie_admin/` on the portal's hostname open the client portal.
+
+`admin.contextPrefix` also takes another path, such as `console`. The chart refuses an empty prefix
+without a hostname of its own, because the console would take `/` from the client portal.
+
 ## MongoDB and RabbitMQ over TLS
 
 Set `tls.enabled` on `externalMongodb` and `externalRabbitmq`. When the servers present a certificate
@@ -211,6 +237,80 @@ externalRabbitmq:
 
 `tls.enabled` alone, with no CA, trusts the JVM's default CAs. Only the AMQP port has to be reachable;
 the RabbitMQ management port is never used.
+
+## Upgrading
+
+```bash
+helm repo update
+helm upgrade osie osie/osie -n osie -f values.yaml --timeout 2h
+```
+
+Before Helm changes the release, it runs the Job `osie-api-upgrade`: the new API image builds the
+database indexes and runs the data migrations of the new release, then exits. The running API keeps
+serving meanwhile. Only once the Job has succeeded does Helm replace the API: the Job `osie-api-replace`
+stops every API pod, and Helm then starts the new ones, so no pod of the old version runs beside one of
+the new. The API is unavailable for about a minute, from the old pods stopping until the first new pod is
+ready; plan the upgrade for a quiet time. When the upgrade Job fails, Helm stops there, the release keeps
+running as it was, and the Job's log names the step that failed:
+
+```bash
+kubectl -n osie logs job/osie-api-upgrade
+```
+
+Fix the cause and run the same `helm upgrade` again: the Job resumes where it stopped.
+
+Helm waits for the Job no longer than `--timeout`, 5 minutes by default, and on a large database the
+upgrade takes longer. Give it more than the upgrade needs: Helm returns as soon as the Job is done. To
+know the window before you start, print the upgrade's plan, which reads the database and changes nothing:
+
+```bash
+kubectl -n osie delete job,configmap -l app.kubernetes.io/instance=osie,app.kubernetes.io/component=osie-api-upgrade
+helm template osie osie/osie -n osie -f values.yaml --set api.upgrade.action=plan \
+  --show-only templates/osie-api/api-upgrade-configmap.yaml \
+  --show-only templates/osie-api/api-upgrade-job.yaml | kubectl -n osie create -f -
+kubectl -n osie wait --for=condition=complete job/osie-api-upgrade --timeout=15m
+kubectl -n osie logs job/osie-api-upgrade
+```
+
+If Helm stops waiting before the Job is done, the Job carries on. Wait for it to complete, then run the
+same `helm upgrade` again: it finds nothing left to do and replaces the API.
+
+Some steps of a release run when the new API starts, after the upgrade Job: the first API pod (`osie-api-0`)
+runs them, and every API pod is ready once they are done. While an upgrade runs, never force-delete an API
+pod (`--force --grace-period=0`) and never remove the node it runs on from the cluster: Kubernetes then
+starts its replacement before the old one has stopped writing.
+
+An upgrade that keeps the API image, changing only values, rolls the API pods one by one with no downtime.
+
+The Job reads the release's own ConfigMap and secrets, so a first install runs it too. `helm uninstall`
+leaves the last Job, its ConfigMap and the `osie-bcrypt` secret that holds the encryption key.
+
+The admin console's image is `ghcr.io/osie/osie-admin-ui`. If your values set `admin.image.repository`
+to `ghcr.io/osie/osie-admin`, remove that line before you upgrade: that image is no longer published.
+
+### Mirrored images
+
+Besides OSIE's images, an upgrade pulls `registry.k8s.io/kubectl` (`api.upgrade.replaceImage`), the image of
+the Job that stops the old API pods. Where the cluster pulls its images from a mirror of its own, copy that
+image to it with the same tag and point the chart at the copy:
+
+```bash
+crane copy registry.k8s.io/kubectl:v1.36.8 registry.mycompany.com/kubectl:v1.36.8
+```
+
+```yaml
+api:
+  upgrade:
+    replaceImage:
+      repository: registry.mycompany.com/kubectl
+      tag: v1.36.8
+imagePullSecrets:
+  - name: mycompany-registry
+```
+
+The Job runs the image's own entrypoint, `kubectl`, with the chart's `imagePullSecrets`, as user 65532 on a
+read-only root filesystem. Without an image it can pull, the upgrade stops after the upgrade Job and the old API
+keeps serving; once the image can be pulled, run the same `helm upgrade` again.
 
 ## Upgrading from the bundled MongoDB, RabbitMQ or Keycloak
 
