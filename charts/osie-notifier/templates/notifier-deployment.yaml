@@ -6,6 +6,10 @@ metadata:
      {{- include "common.labels.standard" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  {{- with .Values.updateStrategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
        {{- include "common.labels.matchLabels" . | nindent 6 }}
@@ -43,9 +47,14 @@ spec:
             - name: osie-notifier-config
               mountPath: /srv/config/application.yml
               subPath: application.yml
+            {{- if and .Values.rabbitmq.tls.enabled .Values.rabbitmq.tls.caSecret.name }}
+            - name: rabbitmq-ca
+              mountPath: /srv/tls
+              readOnly: true
+            {{- end }}
           ports:
             - name: actuator
-              containerPort: 8080
+              containerPort: 8081
               protocol: TCP
           livenessProbe:
             httpGet:
@@ -65,6 +74,14 @@ spec:
         - name: osie-notifier-config
           configMap:
             name: {{ printf "%s-config" (include "common.names.fullname" .) }}
+        {{- if and .Values.rabbitmq.tls.enabled .Values.rabbitmq.tls.caSecret.name }}
+        - name: rabbitmq-ca
+          secret:
+            secretName: {{ tpl .Values.rabbitmq.tls.caSecret.name . }}
+            items:
+              - key: {{ .Values.rabbitmq.tls.caSecret.key | default "ca.crt" }}
+                path: ca.crt
+        {{- end }}
        {{- with .Values.nodeSelector }}
       nodeSelector:
          {{- toYaml . | nindent 8 }}

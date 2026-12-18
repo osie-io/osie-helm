@@ -19,6 +19,11 @@ data:
         {{- if .Values.rabbitmq.auth.username }}
         username: {{ tpl .Values.rabbitmq.auth.username . }}
         {{- end }}
+        {{- if .Values.rabbitmq.tls.enabled }}
+        ssl:
+          enabled: true
+          verify-hostname: {{ .Values.rabbitmq.tls.verifyHostname }}
+        {{- end }}
     {{- if .Values.sentry.dsn }}
     sentry:
       traces-sample-rate: 1.0
@@ -26,6 +31,16 @@ data:
     {{- end}}
     notifications:
       queue: {{ .Values.notifications.queue | default "osie-notifier" }}
+      {{- $queueType := .Values.notifications.queueType | default "classic" }}
+      {{- if not (has $queueType (list "classic" "quorum")) }}
+      {{- fail "notifications.queueType must be classic or quorum" }}
+      {{- end }}
+      queue-type: {{ $queueType }}
+      max-length: {{ .Values.notifications.maxLength | default 100000 | int }}
+      {{- if and .Values.rabbitmq.tls.enabled .Values.rabbitmq.tls.caSecret.name }}
+      tls:
+        ca-file: /srv/tls/ca.crt
+      {{- end }}
     openstack:
       {{ .Values.openstack | toYaml | nindent 6 }}
     management:
