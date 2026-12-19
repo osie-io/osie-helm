@@ -169,6 +169,9 @@ ui:
   baseUrl: ""
   image:
     repository: ghcr.io/osie/osie-ui
+    ## @param ui.image.tag Empty uses the chart's appVersion, the image whose pages load their scripts and styles from the
+    ## CDN. Where users' browsers cannot reach the internet, set `<appVersion>-nocdn`, which serves them itself.
+    tag: ""
     pullPolicy: Always
   ingress:
     path: /
@@ -235,6 +238,9 @@ admin:
   contextPrefix: osie_admin
   image:
     repository: ghcr.io/osie/osie-admin-ui
+    ## @param admin.image.tag Empty uses the chart's appVersion, the image whose pages load their scripts, styles and
+    ## fonts from the CDN. Where admins' browsers cannot reach the internet, set `<appVersion>-nocdn`, which serves them itself.
+    tag: ""
     pullPolicy: Always
   ingress:
     path: '{{ include "osie.admin.path" . | default "/" }}'
