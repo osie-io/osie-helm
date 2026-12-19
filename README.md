@@ -139,6 +139,22 @@ The settings most installs touch. [values.yaml](charts/osie/values.yaml) documen
 | `smtp` | the mail server for the email OSIE sends |
 | `api`, `ui`, `admin` | per component: replicas, image, resources, autoscaling, scheduling, Ingress and Gateway overrides, extra volumes and environment |
 
+## Browsers without internet access
+
+The client portal's and the admin console's images load their pages' scripts and styles from a global CDN,
+so the browsers that open them need outbound HTTPS to the internet. Where they cannot, run the images that
+serve these files themselves: the release's version, the chart's `appVersion`, with `-nocdn`. The chart then no
+longer sets the version of these two images, so set the new one at every upgrade:
+
+```yaml
+ui:
+  image:
+    tag: "<version>-nocdn"
+admin:
+  image:
+    tag: "<version>-nocdn"
+```
+
 ## Exposing OSIE with the Gateway API
 
 Instead of `global.ingress`, OSIE can be exposed with the [Gateway API](https://gateway-api.sigs.k8s.io/)
