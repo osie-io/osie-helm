@@ -2,6 +2,22 @@ apiVersion: v1
 entries:
   osie:
   - apiVersion: v2
+    appVersion: 26.12.0
+    created: "2026-12-19T08:40:52.542009319Z"
+    dependencies:
+    - name: common
+      repository: oci://registry-1.docker.io/bitnamicharts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: Deploy Osie into Kubernetes
+    digest: 445b6de70a21132515b20634d3804010cfce3139d7f0f6ceb238e615d7f25353
+    name: osie
+    type: application
+    urls:
+    - https://github.com/osie-io/osie-helm/releases/download/osie-26.12.0/osie-26.12.0.tgz
+    version: 26.12.0
+  - apiVersion: v2
     appVersion: 26.11.0
     created: "2026-12-11T16:49:50.534018472Z"
     dependencies:
@@ -2903,6 +2919,22 @@ entries:
     version: 23.1.0-rc1
   osie-notifier:
   - apiVersion: v2
+    appVersion: 26.12.0
+    created: "2026-12-19T08:40:52.81991055Z"
+    dependencies:
+    - name: common
+      repository: oci://registry-1.docker.io/bitnamicharts
+      tags:
+      - bitnami-common
+      version: 2.x.x
+    description: Deploy Osie Notifier into Kubernetes
+    digest: c13c1a0b3c889e55365943f62f18455cd10ce17df4c6a0bcd8e8f3ea7c9bb925
+    name: osie-notifier
+    type: application
+    urls:
+    - https://github.com/osie-io/osie-helm/releases/download/osie-notifier-26.12.0/osie-notifier-26.12.0.tgz
+    version: 26.12.0
+  - apiVersion: v2
     appVersion: 25.10.0
     created: "2025-12-22T12:17:49.26557799Z"
     dependencies:
@@ -3750,4 +3782,4 @@ entries:
     urls:
     - https://github.com/osie-io/osie-helm/releases/download/osie-notifier-23.1.0-rc1/osie-notifier-23.1.0-rc1.tgz
     version: 23.1.0-rc1
-generated: "2026-12-11T16:49:50.534313678Z"
+generated: "2026-12-19T08:40:52.82028398Z"
