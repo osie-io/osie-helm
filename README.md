@@ -141,8 +141,8 @@ The settings most installs touch. [values.yaml](charts/osie/values.yaml) documen
 
 ## Browsers without internet access
 
-The client portal's and the admin console's images load their pages' scripts and styles from the CDN,
-`cdn.staticdl.net`, so the browsers that open them need to reach it. Where they cannot, run the images that
+The client portal's and the admin console's images load their pages' scripts and styles from a global CDN,
+so the browsers that open them need outbound HTTPS to the internet. Where they cannot, run the images that
 serve these files themselves: the release's version, the chart's `appVersion`, with `-nocdn`. The chart then no
 longer sets the version of these two images, so set the new one at every upgrade:
 
